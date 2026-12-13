@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Profile",
+      "description": "Public creator profile details displayed at the top of Sengra links.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "description": "Creator display name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "username": {
+          "type": "string",
+          "description": "Public handle starting with @ or alphanumeric",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^@?[a-zA-Z0-9_.]+$"
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short creator biography",
+          "minLength": 0,
+          "maxLength": 280
+        },
+        "tagline": {
+          "type": "string",
+          "description": "Optional short subtitle or role",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Profile portrait URL or compressed data URI",
+          "minLength": 1,
+          "maxLength": 85000
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": [
+        "displayName",
+        "username",
+        "bio",
+        "avatarUrl",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BioLink": {
+      "title": "BioLink",
+      "description": "Individual social media or custom link item displayed on Sengra links.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Display label of the link",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "url": {
+          "type": "string",
+          "description": "Destination URL",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "^(https?://|mailto:|tel:).+$"
+        },
+        "platform": {
+          "type": "string",
+          "description": "Official platform identifier for icon selection",
+          "enum": [
+            "youtube",
+            "instagram",
+            "facebook",
+            "whatsapp",
+            "telegram",
+            "website",
+            "gaming",
+            "x",
+            "tiktok",
+            "discord",
+            "github",
+            "linkedin",
+            "spotify",
+            "twitch",
+            "custom"
+          ]
+        },
+        "category": {
+          "type": "string",
+          "description": "Grouping category for client filtering",
+          "enum": [
+            "social",
+            "gaming",
+            "website",
+            "custom"
+          ]
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Optional short description or handle",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "followerCount": {
+          "type": "string",
+          "description": "Optional formatted follower or subscriber counter",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "order": {
+          "type": "number",
+          "description": "Sort index for display ordering"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the link is publicly visible"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the link owner",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": [
+        "title",
+        "url",
+        "platform",
+        "category",
+        "order",
+        "isActive",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted admin role record.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/Profile" },
+      "description": "Public creator profile document (sengra)."
+    },
+    "/links/{linkId}": {
+      "schema": { "$ref": "#/entities/BioLink" },
+      "description": "Ordered social and custom bio links."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role directory."
+    }
+  }
+}

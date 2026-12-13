@@ -1,0 +1,6 @@
+{
+  "name": "Sengra links",
+  "description": "Premium personal link-in-bio website featuring official social media links, follower counters, QR code sharing, and an admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

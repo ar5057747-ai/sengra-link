@@ -1,0 +1,155 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'ar5057747@gmail.com'
+      );
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasAll([
+          'displayName', 'username', 'bio', 'avatarUrl', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'displayName', 'username', 'bio', 'tagline', 'avatarUrl', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 40 &&
+        data.username.matches('^@?[a-zA-Z0-9_.]+$') &&
+        data.bio is string && data.bio.size() <= 280 &&
+        (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 100)) &&
+        data.avatarUrl is string && data.avatarUrl.size() >= 1 && data.avatarUrl.size() <= 85000 &&
+        data.avatarUrl.matches('^(https?://|/src/assets/images/|data:image/(jpeg|jpg|png|webp);base64,).+$') &&
+        data.ownerId is string && isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLinkPlatform(platform) {
+      return platform in [
+        'youtube', 'instagram', 'facebook', 'whatsapp', 'telegram',
+        'website', 'gaming', 'x', 'tiktok', 'discord',
+        'github', 'linkedin', 'spotify', 'twitch', 'custom'
+      ];
+    }
+
+    function isValidLinkCategory(category) {
+      return category in ['social', 'gaming', 'website', 'custom'];
+    }
+
+    function isValidBioLink(data) {
+      return data.keys().hasAll([
+          'title', 'url', 'platform', 'category', 'order', 'isActive', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'url', 'platform', 'category', 'subtitle', 'followerCount',
+          'order', 'isActive', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.url is string && data.url.size() >= 1 && data.url.size() <= 500 &&
+        data.url.matches('^(https?://|mailto:|tel:).+$') &&
+        data.platform is string && isValidLinkPlatform(data.platform) &&
+        data.category is string && isValidLinkCategory(data.category) &&
+        (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 120)) &&
+        (!('followerCount' in data) || (data.followerCount is string && data.followerCount.size() <= 40)) &&
+        data.order is int && data.order >= 0 && data.order <= 1000 &&
+        data.isActive is bool &&
+        data.ownerId is string && isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /profiles/{profileId} {
+      allow get: if isValidId(profileId) && (profileId == 'sengra' || isAdmin());
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(profileId) &&
+        profileId == 'sengra' &&
+        isValidProfile(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(profileId) &&
+        isValidProfile(incoming()) &&
+        isAdmin() &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'username', 'bio', 'tagline', 'avatarUrl', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /links/{linkId} {
+      allow get: if isValidId(linkId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(linkId) &&
+        isValidBioLink(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(linkId) &&
+        isValidBioLink(incoming()) &&
+        isAdmin() &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'url', 'platform', 'category', 'subtitle', 'followerCount', 'order', 'isActive', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(linkId) && isAdmin();
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /test/connection {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+  }
+}
